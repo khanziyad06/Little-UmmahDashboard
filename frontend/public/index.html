@@ -1,158 +1,826 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
-        <meta name="description" content="A product of emergent.sh" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
-        <!--
-        manifest.json provides metadata used when your web app is installed on a
-        user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-        -->
-        <!--
-        Notice the use of %PUBLIC_URL% in the tags above.
-        It will be replaced with the URL of the `public` folder during the build.
-        Only files inside the `public` folder can be referenced from the HTML.
 
-        Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-        work correctly both with client-side routing and a non-root public URL.
-        Learn how to configure a non-root public URL by running `npm run build`.
-        -->
-        <title>Emergent | Fullstack App</title>
-        <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
-        <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
-    </head>
-    <body>
-        <noscript>You need to enable JavaScript to run this app.</noscript>
-        <div id="root"></div>
-        <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Little Ummah — Content Studio</title>
+  <meta name="description" content="Content management dashboard for Little Ummah Islamic kids animation channel">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌙</text></svg>">
 
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap"
+    rel="stylesheet">
 
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
-        <a
-            id="emergent-badge"
-            target="_blank"
-            href="https://app.emergent.sh/?utm_source=emergent-badge"
-            style="
-                display: inline-flex !important;
-                box-sizing: border-box;
-                width: 178px;
-                height: 40px;
-                padding: 8px 12px 8px 12px;
-                align-items: center !important;
-                gap: 8px;
-                border-radius: 50px !important;
-                background: #000 !important;
-                position: fixed !important;
-                bottom: 16px;
-                right: 16px;
-                text-decoration: none;
-                font-family: -apple-system, BlinkMacSystemFont,
-                    &quot;Segoe UI&quot;, Roboto, Oxygen, Ubuntu, Cantarell,
-                    &quot;Open Sans&quot;, &quot;Helvetica Neue&quot;,
-                    sans-serif !important;
-                font-size: 12px !important;
-                z-index: 9999 !important;
-            "
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M15.5702 8.13142C15.7729 8.0412 16.0007 8.18878 15.9892 8.4103C15.8374 11.3192 14.0965 14.0405 11.2531 15.3065C8.40964 16.5725 5.2224 16.0453 2.95912 14.2117C2.78676 14.072 2.82955 13.804 3.03219 13.7137L4.95677 12.8568C5.04866 12.8159 5.15446 12.823 5.24204 12.8725C6.73377 13.7153 8.59176 13.8649 10.2772 13.1145C11.9626 12.3641 13.0947 10.8833 13.4665 9.21075C13.4883 9.11256 13.5539 9.02918 13.6457 8.98827L15.5702 8.13142Z" fill="white"/>
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M15.3066 4.74698L15.5067 5.19653C15.5759 5.35178 15.5061 5.53366 15.3508 5.60278L1.29992 11.8586C1.14467 11.9278 0.962794 11.8579 0.893675 11.7027L0.701732 11.2716L0.693457 11.2531C-1.10317 7.21778 0.711626 2.49007 4.74692 0.693443C8.78221 -1.10318 13.51 0.711693 15.3066 4.74698ZM2.82356 8.55367C2.63552 8.63739 2.41991 8.51617 2.40853 8.31065C2.28373 6.05724 3.53858 3.85787 5.72286 2.88536C7.90715 1.91286 10.3813 2.45199 11.9724 4.05256C12.1175 4.19854 12.0633 4.43988 11.8753 4.5236L2.82356 8.55367Z" fill="white"/>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- ===== Decorative SVG defs (arabesque, star, crescent) ===== -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <pattern id="arabesque" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
+        <path d="M60 10 L70 50 L110 60 L70 70 L60 110 L50 70 L10 60 L50 50 Z" fill="none" stroke="currentColor"
+          stroke-width="0.6" opacity="0.5" />
+        <circle cx="60" cy="60" r="3" fill="currentColor" opacity="0.4" />
+      </pattern>
+      <symbol id="icon-crescent" viewBox="0 0 24 24">
+        <path d="M20 14.5A8.5 8.5 0 1 1 11.5 4a7 7 0 0 0 8.5 10.5z" fill="currentColor" />
+      </symbol>
+      <symbol id="icon-star8" viewBox="0 0 24 24">
+        <path
+          d="M12 2l2.4 4.6L19 4l-1.4 5L22 12l-4.4 3 1.4 5-4.6-2.6L12 22l-2.4-4.6L5 20l1.4-5L2 12l4.4-3L5 4l4.6 2.6L12 2z"
+          fill="currentColor" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loader-card">
+      <div class="crescent-loader">🌙</div>
+      <div class="loading-text">Generating content with AI…</div>
+      <div class="loading-sub bismillah">بِسْمِ ٱللَّٰهِ — this may take a few seconds</div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle"></h2>
+          <p id="modalDate" class="text-sm text-muted"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Header -->
+  <div class="mobile-header">
+    <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+    <span class="logo mobile-logo">
+      <svg class="logo-mark">
+        <use href="#icon-crescent" />
+      </svg>
+      Little Ummah
+    </span>
+    <span style="width:28px;"></span>
+  </div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+  <!-- App Layout -->
+  <div class="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <span class="logo-mark-wrap">
+            <svg class="logo-mark">
+              <use href="#icon-crescent" />
             </svg>
-            <p
-                style="
-                    color: #FFF !important;
-                    font-family: 'Inter', sans-serif !important;
-                    font-size: 13px !important;
-                    font-style: normal !important;
-                    font-weight: 600 !important;
-                    line-height: 20px !important;
-                    margin: 0 !important;
-                    white-space: nowrap !important;
-                "
-            >
-                Made with Emergent
-            </p>
+            <svg class="logo-star">
+              <use href="#icon-star8" />
+            </svg>
+          </span>
+          <span class="logo-text">
+            <span class="logo-name">Little Ummah</span>
+            <span class="logo-sub">Content Studio</span>
+          </span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Workspace</div>
+        <a class="nav-item active" data-page="dashboard" onclick="switchPage('dashboard', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="7" height="9" rx="1.5" />
+              <rect x="14" y="3" width="7" height="5" rx="1.5" />
+              <rect x="14" y="12" width="7" height="9" rx="1.5" />
+              <rect x="3" y="16" width="7" height="5" rx="1.5" />
+            </svg>
+          </span>
+          <span class="nav-text">Dashboard</span>
         </a>
-        <script>
-            !(function (t, e) {
-                var o, n, p, r;
-                e.__SV ||
-                    ((window.posthog = e),
-                    (e._i = []),
-                    (e.init = function (i, s, a) {
-                        function g(t, e) {
-                            var o = e.split(".");
-                            2 == o.length && ((t = t[o[0]]), (e = o[1])),
-                                (t[e] = function () {
-                                    t.push(
-                                        [e].concat(
-                                            Array.prototype.slice.call(
-                                                arguments,
-                                                0,
-                                            ),
-                                        ),
-                                    );
-                                });
-                        }
-                        ((p = t.createElement("script")).type =
-                            "text/javascript"),
-                            (p.crossOrigin = "anonymous"),
-                            (p.async = !0),
-                            (p.src =
-                                s.api_host.replace(
-                                    ".i.posthog.com",
-                                    "-assets.i.posthog.com",
-                                ) + "/static/array.js"),
-                            (r =
-                                t.getElementsByTagName(
-                                    "script",
-                                )[0]).parentNode.insertBefore(p, r);
-                        var u = e;
-                        for (
-                            void 0 !== a ? (u = e[a] = []) : (a = "posthog"),
-                                u.people = u.people || [],
-                                u.toString = function (t) {
-                                    var e = "posthog";
-                                    return (
-                                        "posthog" !== a && (e += "." + a),
-                                        t || (e += " (stub)"),
-                                        e
-                                    );
-                                },
-                                u.people.toString = function () {
-                                    return u.toString(1) + ".people (stub)";
-                                },
-                                o =
-                                    "init me ws ys ps bs capture je Di ks register register_once register_for_session unregister unregister_for_session Ps getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey canRenderSurveyAsync identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty Es $s createPersonProfile Is opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing Ss debug xs getPageViewId captureTraceFeedback captureTraceMetric".split(
-                                        " ",
-                                    ),
-                                n = 0;
-                            n < o.length;
-                            n++
-                        )
-                            g(u, o[n]);
-                        e._i.push([i, s, a]);
-                    }),
-                    (e.__SV = 1));
-            })(document, window.posthog || []);
-            posthog.init("phc_xAvL2Iq4tFmANRE7kzbKwaSqp1HJjN7x48s3vr0CMjs", {
-                api_host: "https://us.i.posthog.com",
-                person_profiles: "identified_only", // or 'always' to create profiles for anonymous users as well,
-                session_recording: {
-                    recordCrossOriginIframes: true,
-                    capturePerformance: false,
-                },
-            });
-        </script>
-    </body>
+        <a class="nav-item" data-page="create" onclick="switchPage('create', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3v18M3 12h18" />
+            </svg>
+          </span>
+          <span class="nav-text">Create Content</span>
+        </a>
+        <a class="nav-item" data-page="inbox" onclick="switchPage('inbox', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+              <path d="M5.5 5l-3.5 7v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" />
+            </svg>
+          </span>
+          <span class="nav-text">Inbox</span>
+          <span class="nav-badge" id="inboxBadge" style="display:none;">0</span>
+        </a>
+        <a class="nav-item" data-page="insights" onclick="switchPage('insights', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 3v18h18" />
+              <path d="M7 14l4-4 4 4 5-6" />
+            </svg>
+          </span>
+          <span class="nav-text">Insights</span>
+        </a>
+        <a class="nav-item" data-page="scheduled" onclick="switchPage('scheduled', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M8 3v4M16 3v4M3 11h18" />
+            </svg>
+          </span>
+          <span class="nav-text">Scheduled</span>
+        </a>
+        <a class="nav-item" data-page="history" onclick="switchPage('history', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 7h18M5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+            </svg>
+          </span>
+          <span class="nav-text">History</span>
+        </a>
+        <a class="nav-item" data-page="settings" onclick="switchPage('settings', this)">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </span>
+          <span class="nav-text">Settings</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="bismillah-mini">ٱلْحَمْدُ لِلَّٰهِ</div>
+        <div class="sidebar-footer-text">Crafted by Ziyma Systems</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- ===================== DASHBOARD PAGE ===================== -->
+      <section class="page active" id="page-dashboard">
+        <div class="hero-card">
+          <div class="hero-watermark" aria-hidden="true">
+            <svg width="220" height="220">
+              <rect width="220" height="220" fill="url(#arabesque)" style="color:#FFFFFF" />
+            </svg>
+          </div>
+          <div class="hero-eyebrow"><span class="bismillah">ٱلسَّلَامُ عَلَيْكُمْ</span></div>
+          <h1 class="hero-title">Assalamu Alaikum<span class="hero-moon">🌙</span></h1>
+          <p class="hero-sub">Here is today's overview of your content for <strong>Little Ummah</strong>.</p>
+          <div class="hero-meta">
+            <span class="hero-pill"><span class="dot dot-live"></span> Studio active</span>
+            <span class="hero-pill ghost" id="heroDateLabel"></span>
+          </div>
+        </div>
+
+        <!-- Setup Banner -->
+        <div class="setup-banner" id="setupBanner">
+          <div class="banner-icon">⚡</div>
+          <div class="banner-body">
+            <h3>Quick Setup Required</h3>
+            <p>Connect your n8n instance to start generating content. Open Settings and add your webhook URL.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm"
+            onclick="switchPage('settings', document.querySelector('[data-page=settings]'))">Open Settings →</button>
+        </div>
+
+        <div class="section-label">
+          <span class="label-line"></span>
+          <span class="label-text">At a glance</span>
+          <span class="label-line"></span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card tone-emerald">
+            <div class="stat-top">
+              <div class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 19V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+                  <path d="M14 3v6h6" />
+                </svg>
+              </div>
+              <span class="stat-trend">Total</span>
+            </div>
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">Content pieces</div>
+          </div>
+          <div class="stat-card tone-gold">
+            <div class="stat-top">
+              <div class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              </div>
+              <span class="stat-trend">Approved</span>
+            </div>
+            <div class="stat-value" id="statApproved">0</div>
+            <div class="stat-label">Ready or live</div>
+          </div>
+          <div class="stat-card tone-rose">
+            <div class="stat-top">
+              <div class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </div>
+              <span class="stat-trend">Rejected</span>
+            </div>
+            <div class="stat-value" id="statRejected">0</div>
+            <div class="stat-label">Discarded ideas</div>
+          </div>
+          <div class="stat-card tone-sage">
+            <div class="stat-top">
+              <div class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 12l1.5-1.5L10 15l8.5-8.5L20 8l-10 10z" />
+                </svg>
+              </div>
+              <span class="stat-trend">Published</span>
+            </div>
+            <div class="stat-value" id="statPublished">0</div>
+            <div class="stat-label">Across all channels</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- Platform Breakdown -->
+          <div class="card-premium">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">Distribution</div>
+                <div class="card-title">Platform breakdown</div>
+              </div>
+              <div class="card-corner">
+                <svg width="56" height="56">
+                  <rect width="56" height="56" fill="url(#arabesque)" style="color:#0E4D33" />
+                </svg>
+              </div>
+            </div>
+            <div class="chart-container" id="platformChart">
+              <div class="chart-row">
+                <span class="chart-label"><span class="platform-pip yt"></span> YouTube</span>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar tone-emerald" id="chartYt" style="width:0%"></div>
+                </div>
+              </div>
+              <div class="chart-row">
+                <span class="chart-label"><span class="platform-pip ig"></span> Instagram</span>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar tone-gold" id="chartIg" style="width:0%"></div>
+                </div>
+              </div>
+              <div class="chart-row">
+                <span class="chart-label"><span class="platform-pip fb"></span> Facebook</span>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar tone-rose" id="chartFb" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div class="card-premium">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">Timeline</div>
+                <div class="card-title">Recent activity</div>
+              </div>
+              <div class="card-corner">
+                <svg width="56" height="56">
+                  <rect width="56" height="56" fill="url(#arabesque)" style="color:#B8924A" />
+                </svg>
+              </div>
+            </div>
+            <div class="activity-list" id="activityList">
+              <div class="empty-state">
+                <div class="empty-icon">🌙</div>
+                <div class="empty-text">No activity yet. Create your first content!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== CREATE CONTENT PAGE ===================== -->
+      <section class="page" id="page-create">
+        <div class="page-header">
+          <div class="page-eyebrow">Create</div>
+          <h1>Content studio<span class="title-accent">✦</span></h1>
+          <p>Enter a topic and let AI generate a complete content package for Little Ummah.</p>
+        </div>
+
+        <div class="create-form card-premium">
+          <div class="form-group">
+            <label class="form-label" for="topicInput">Content Topic <span class="req">*</span></label>
+            <input class="form-input" type="text" id="topicInput"
+              placeholder="e.g. Teaching kids Surah Al-Fatiha with animation">
+            <p class="form-hint">Be specific — the more detail, the better the AI output.</p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Upload MP4 <span class="opt">(optional · sent to n8n /ziyma-ingest)</span></label>
+            <label class="upload-zone" for="videoFileInput">
+              <input type="file" id="videoFileInput" accept="video/mp4,video/*" hidden>
+              <span class="upload-icon">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 3v12M7 8l5-5 5 5M5 21h14" />
+                </svg>
+              </span>
+              <span class="upload-label" id="videoFileLabel">Drop MP4 here or click to select</span>
+              <span class="upload-sub">We'll upload it and auto-transcribe before generating captions.</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="videoUrlInput">…or paste a Video URL <span class="opt">(if already
+                hosted)</span></label>
+            <input class="form-input" type="url" id="videoUrlInput"
+              placeholder="https://drive.google.com/… or public video link">
+            <p class="form-hint">If you already have a public link, paste it here instead of uploading.</p>
+          </div>
+
+          <button class="btn btn-primary btn-lg" id="generateBtn" onclick="generateContent()">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 3v4M3 5h4M19 17v4M17 19h4M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" />
+            </svg>
+            Generate Content Package
+          </button>
+        </div>
+
+        <!-- AI Results -->
+        <div class="results-section" id="resultsSection">
+          <div class="results-banner">
+            <div class="results-banner-bg" aria-hidden="true">
+              <svg width="100%" height="100%">
+                <rect width="100%" height="100%" fill="url(#arabesque)" style="color:#FFFFFF" />
+              </svg>
+            </div>
+            <div class="results-eyebrow bismillah">بِسْمِ ٱللَّٰهِ</div>
+            <h2>AI Content Package</h2>
+            <p>Review, edit, and approve for publishing.</p>
+          </div>
+
+          <!-- Hook -->
+          <div class="result-card mt-md">
+            <div class="result-label">
+              <span><span class="result-glyph">①</span> Hook — Opening Line</span>
+              <button class="copy-btn" onclick="copyField('hookText')">Copy</button>
+            </div>
+            <div class="result-text large" id="hookText"></div>
+          </div>
+
+          <!-- Video Concept -->
+          <div class="result-card">
+            <div class="result-label">
+              <span><span class="result-glyph">②</span> Video Concept</span>
+              <button class="copy-btn" onclick="copyField('conceptText')">Copy</button>
+            </div>
+            <div class="result-text" id="conceptText"></div>
+          </div>
+
+          <!-- Shot List -->
+          <div class="result-card">
+            <div class="result-label"><span><span class="result-glyph">③</span> Shot List — Animation Scenes</span>
+            </div>
+            <div id="shotListContainer"></div>
+          </div>
+
+          <!-- Script -->
+          <div class="result-card">
+            <div class="result-label">
+              <span><span class="result-glyph">④</span> Script — Voiceover Narration</span>
+              <button class="copy-btn" onclick="copyField('scriptText')">Copy</button>
+            </div>
+            <div class="result-text" id="scriptText"></div>
+          </div>
+
+          <!-- Production Notes -->
+          <div class="two-col">
+            <div class="result-card">
+              <div class="result-label"><span><span class="result-glyph">⑤</span> Thumbnail Idea</span></div>
+              <div class="result-text" id="thumbnailText"></div>
+            </div>
+            <div class="result-card">
+              <div class="result-label"><span><span class="result-glyph">⑥</span> Best Time to Post</span></div>
+              <div class="result-text" id="postTimeText"></div>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <h2 class="captions-heading">✏️ Edit Captions Before Approving</h2>
+          <p class="text-sm text-muted mb-md">Captions are editable — adjust them before publishing.</p>
+
+          <div class="platform-tabs">
+            <button class="platform-tab active" onclick="switchPlatformTab('yt', this)">
+              <span class="dot dot-yt"></span> YouTube
+            </button>
+            <button class="platform-tab" onclick="switchPlatformTab('ig', this)">
+              <span class="dot dot-ig"></span> Instagram
+            </button>
+            <button class="platform-tab" onclick="switchPlatformTab('fb', this)">
+              <span class="dot dot-fb"></span> Facebook
+            </button>
+          </div>
+
+          <!-- YouTube Panel -->
+          <div class="platform-panel active" id="panel-yt">
+            <div class="form-group">
+              <label class="form-label">YouTube Title</label>
+              <input class="form-input" type="text" id="ytTitle">
+            </div>
+            <div class="form-group">
+              <label class="form-label">YouTube Description</label>
+              <textarea class="form-textarea" id="ytDesc" rows="5"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">YouTube Tags</label>
+              <input class="form-input" type="text" id="ytTags">
+              <p class="form-hint">Comma-separated tags.</p>
+            </div>
+          </div>
+
+          <!-- Instagram Panel -->
+          <div class="platform-panel" id="panel-ig">
+            <div class="form-group">
+              <label class="form-label">Instagram Caption</label>
+              <textarea class="form-textarea" id="igCaption" rows="6"></textarea>
+            </div>
+          </div>
+
+          <!-- Facebook Panel -->
+          <div class="platform-panel" id="panel-fb">
+            <div class="form-group">
+              <label class="form-label">Facebook Caption</label>
+              <textarea class="form-textarea" id="fbCaption" rows="6"></textarea>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <div class="schedule-row">
+            <div>
+              <div class="card-kicker">Optional</div>
+              <div class="schedule-title">Schedule for later</div>
+              <p class="text-sm text-muted">Leave empty to publish immediately on approve.</p>
+            </div>
+            <input class="form-input schedule-input" type="datetime-local" id="scheduleAt">
+          </div>
+
+          <div class="btn-row btn-row-end">
+            <button class="btn btn-danger" id="rejectBtn" onclick="submitDecision('rejected')">✕ Reject</button>
+            <button class="btn btn-primary" id="approveBtn" onclick="submitDecision('approved')">✓ Approve &amp;
+              Publish</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== INBOX PAGE ===================== -->
+      <section class="page" id="page-inbox">
+        <div class="page-header">
+          <div class="page-eyebrow">Engagement</div>
+          <h1>Comment inbox<span class="title-accent">✦</span></h1>
+          <p>AI replies to simple comments automatically and queues the deeper ones for your blessing.</p>
+        </div>
+
+        <!-- Platform Toggles -->
+        <div class="toggles-row card-premium">
+          <div class="toggle-block">
+            <div class="toggle-head"><span class="platform-pip yt"></span> <strong>YouTube</strong></div>
+            <div class="toggle-btns" data-platform="yt">
+              <button class="toggle-btn" data-mode="off" onclick="setToggle('yt','off', this)">Off</button>
+              <button class="toggle-btn active" data-mode="review" onclick="setToggle('yt','review', this)">Review
+                only</button>
+              <button class="toggle-btn" data-mode="on" onclick="setToggle('yt','on', this)">Auto-reply</button>
+            </div>
+          </div>
+          <div class="toggle-block">
+            <div class="toggle-head"><span class="platform-pip ig"></span> <strong>Instagram</strong></div>
+            <div class="toggle-btns" data-platform="ig">
+              <button class="toggle-btn" data-mode="off" onclick="setToggle('ig','off', this)">Off</button>
+              <button class="toggle-btn active" data-mode="review" onclick="setToggle('ig','review', this)">Review
+                only</button>
+              <button class="toggle-btn" data-mode="on" onclick="setToggle('ig','on', this)">Auto-reply</button>
+            </div>
+          </div>
+          <div class="toggle-block toggle-block-actions">
+            <div class="inbox-stamp" id="inboxStamp">Not synced yet.</div>
+            <button class="btn btn-ghost btn-sm" id="refreshInboxBtn" onclick="refreshInbox()">↻ Refresh inbox</button>
+          </div>
+        </div>
+
+        <!-- Mini Stats -->
+        <div class="inbox-mini-stats">
+          <div class="mini-stat">
+            <div class="mini-stat-num" id="miniPending">0</div>
+            <div class="mini-stat-label">Pending review</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num" id="miniReplied">0</div>
+            <div class="mini-stat-label">Auto-replied today</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num" id="miniBlocked">0</div>
+            <div class="mini-stat-label">Blocked today</div>
+          </div>
+        </div>
+
+        <!-- Sub-tabs -->
+        <div class="platform-tabs inbox-tabs">
+          <button class="platform-tab active" onclick="switchInboxTab('pending', this)">🔵 Pending review</button>
+          <button class="platform-tab" onclick="switchInboxTab('replied', this)">✅ Auto-replied</button>
+          <button class="platform-tab" onclick="switchInboxTab('blocked', this)">🚫 Blocked</button>
+        </div>
+
+        <div class="platform-panel active" id="inbox-pending"></div>
+        <div class="platform-panel" id="inbox-replied"></div>
+        <div class="platform-panel" id="inbox-blocked"></div>
+      </section>
+
+      <!-- ===================== INSIGHTS PAGE ===================== -->
+      <section class="page" id="page-insights">
+        <div class="page-header">
+          <div class="page-eyebrow">Performance</div>
+          <h1>Content insights<span class="title-accent">✦</span></h1>
+          <p>Real engagement pulled from YouTube, Instagram and Facebook via your n8n workflow.</p>
+        </div>
+
+        <div class="insights-toolbar">
+          <div class="insights-stamp" id="insightsStamp">Not fetched yet — click refresh to pull live data from your
+            platforms.</div>
+          <button class="btn btn-ghost btn-sm" id="refreshInsightsBtn" onclick="refreshInsights()">↻ Refresh
+            insights</button>
+        </div>
+
+        <div class="stats-grid stats-grid-3">
+          <div class="stat-card tone-emerald">
+            <div class="stat-top">
+              <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg></div>
+              <span class="stat-trend">Views</span>
+            </div>
+            <div class="stat-value" id="insightTotalViews">0</div>
+            <div class="stat-label">Across all platforms</div>
+          </div>
+          <div class="stat-card tone-gold">
+            <div class="stat-top">
+              <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path
+                    d="M20.84 4.6a5.5 5.5 0 0 0-7.78 0L12 5.66l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg></div>
+              <span class="stat-trend">Likes</span>
+            </div>
+            <div class="stat-value" id="insightTotalLikes">0</div>
+            <div class="stat-label">Reactions &amp; hearts</div>
+          </div>
+          <div class="stat-card tone-sage">
+            <div class="stat-top">
+              <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg></div>
+              <span class="stat-trend">Comments</span>
+            </div>
+            <div class="stat-value" id="insightTotalComments">0</div>
+            <div class="stat-label">Conversations sparked</div>
+          </div>
+        </div>
+
+        <div class="card-premium">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">Spotlight</div>
+              <div class="card-title">Top performers</div>
+            </div>
+          </div>
+          <div id="insightsTop" class="top-list"></div>
+        </div>
+
+        <div class="card-premium mt-md">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">All posts</div>
+              <div class="card-title">By platform</div>
+            </div>
+            <div class="btn-row filter-row">
+              <button class="filter-pill active" onclick="filterInsights('all', this)">All</button>
+              <button class="filter-pill" onclick="filterInsights('yt', this)"><span class="platform-pip yt"></span>
+                YouTube</button>
+              <button class="filter-pill" onclick="filterInsights('ig', this)"><span class="platform-pip ig"></span>
+                Instagram</button>
+              <button class="filter-pill" onclick="filterInsights('fb', this)"><span class="platform-pip fb"></span>
+                Facebook</button>
+            </div>
+          </div>
+          <div id="insightsTable"></div>
+        </div>
+      </section>
+
+      <!-- ===================== SCHEDULED PAGE ===================== -->
+      <section class="page" id="page-scheduled">
+        <div class="page-header">
+          <div class="page-eyebrow">Queue</div>
+          <h1>Scheduled posts<span class="title-accent">✦</span></h1>
+          <p>Approved content waiting for its publish window.</p>
+        </div>
+        <div class="card-premium" id="scheduledList">
+          <div class="empty-state">
+            <div class="empty-icon">🗓️</div>
+            <div class="empty-title">Nothing scheduled</div>
+            <div class="empty-text">Approve a content package with a date to schedule it.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== HISTORY PAGE ===================== -->
+      <section class="page" id="page-history">
+        <div class="page-header">
+          <div class="page-eyebrow">Archive</div>
+          <h1>Content history<span class="title-accent">✦</span></h1>
+          <p>All your generated content in one place.</p>
+        </div>
+
+        <div class="btn-row mb-md filter-row">
+          <button class="filter-pill active" id="filterAll" onclick="filterHistory('all', this)">All</button>
+          <button class="filter-pill" id="filterApproved" onclick="filterHistory('approved', this)">✅ Approved</button>
+          <button class="filter-pill" id="filterRejected" onclick="filterHistory('rejected', this)">❌ Rejected</button>
+        </div>
+
+        <div class="history-list card-premium" id="historyList">
+          <div class="empty-state">
+            <div class="empty-icon">📁</div>
+            <div class="empty-title">No content yet</div>
+            <div class="empty-text">Generate your first content package to see it here.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== SETTINGS PAGE ===================== -->
+      <section class="page" id="page-settings">
+        <div class="page-header">
+          <div class="page-eyebrow">Configuration</div>
+          <h1>Settings<span class="title-accent">✦</span></h1>
+          <p>Configure your n8n connection and channel preferences.</p>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-head">
+            <div class="settings-num">01</div>
+            <div>
+              <div class="card-kicker">Connection</div>
+              <div class="card-title">n8n webhook</div>
+            </div>
+          </div>
+          <div class="card-premium">
+            <div class="setting-row">
+              <label class="setting-label" for="n8nUrl">Webhook Base URL</label>
+              <input class="form-input" type="url" id="n8nUrl" placeholder="https://your-ngrok-url.ngrok-free.app">
+              <p class="setting-hint">Your n8n instance URL (ngrok or custom domain). Don't include /webhook/ at the
+                end.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" onclick="saveSettings()">Save &amp; Test Connection</button>
+            </div>
+            <div id="connectionStatus"></div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-head">
+            <div class="settings-num">02</div>
+            <div>
+              <div class="card-kicker">Security</div>
+              <div class="card-title">Webhook shared key</div>
+            </div>
+          </div>
+          <div class="card-premium">
+            <div class="setting-row">
+              <label class="setting-label" for="sharedKey">Shared key (optional)</label>
+              <input class="form-input" type="text" id="sharedKey" placeholder="e.g. lu-2026-secret-string">
+              <p class="setting-hint">If your n8n workflows check the <code>x-ziyma-key</code> header, paste the same
+                value here. Leave empty if you haven't added auth yet.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" onclick="saveSharedKey()">Save Key</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-head">
+            <div class="settings-num">03</div>
+            <div>
+              <div class="card-kicker">Channel</div>
+              <div class="card-title">Channel info</div>
+            </div>
+          </div>
+          <div class="card-premium">
+            <div class="setting-row">
+              <label class="setting-label" for="channelName">Channel Name</label>
+              <input class="form-input" type="text" id="channelName" value="Little Ummah">
+            </div>
+            <div class="setting-row">
+              <label class="setting-label" for="fbPageId">Facebook Page ID</label>
+              <input class="form-input" type="text" id="fbPageId" placeholder="e.g. 123456789012345">
+              <p class="setting-hint">Find this in your Facebook Page settings → About → Page ID.</p>
+            </div>
+            <div class="setting-row">
+              <label class="setting-label" for="igAccountId">Instagram Business Account ID</label>
+              <input class="form-input" type="text" id="igAccountId" placeholder="e.g. 17841400123456789">
+              <p class="setting-hint">Get this from the Facebook Graph API Explorer.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" onclick="saveChannelSettings()">Save Channel Info</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-head">
+            <div class="settings-num">04</div>
+            <div>
+              <div class="card-kicker">Auto-reply</div>
+              <div class="card-title">Comment policy</div>
+            </div>
+          </div>
+          <div class="card-premium">
+            <div class="setting-row">
+              <label class="setting-label" for="policyMaxAge">Auto-reply window (hours)</label>
+              <input class="form-input" type="number" id="policyMaxAge" min="1" max="168" value="48">
+              <p class="setting-hint">Comments older than this go to <strong>Review</strong> instead of being
+                auto-replied.</p>
+            </div>
+            <div class="setting-row">
+              <label class="setting-label" for="policyDailyCap">Daily auto-reply cap (per platform)</label>
+              <input class="form-input" type="number" id="policyDailyCap" min="10" max="500" value="80">
+              <p class="setting-hint">Stop auto-replying after this many sends per day. Keeps you under platform limits.
+              </p>
+            </div>
+            <div class="setting-row">
+              <label class="setting-label" for="policyThrottle">Throttle between replies (seconds)</label>
+              <input class="form-input" type="number" id="policyThrottle" min="10" max="300" value="45">
+              <p class="setting-hint">Wait this long between two auto-replies on the same platform. Looks human.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" onclick="savePolicy()">Save Policy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-head">
+            <div class="settings-num">05</div>
+            <div>
+              <div class="card-kicker">Data</div>
+              <div class="card-title">Data management</div>
+            </div>
+          </div>
+          <div class="card-premium">
+            <p class="text-sm text-muted mb-md">Content history is stored in your browser. Export or clear it below.</p>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" onclick="exportHistory()">📥 Export History (JSON)</button>
+              <button class="btn btn-danger btn-sm" onclick="clearHistory()">🗑️ Clear All History</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // Inject a friendly date label on the hero card
+    document.addEventListener('DOMContentLoaded', () => {
+      const el = document.getElementById('heroDateLabel');
+      if (el) {
+        el.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      }
+    });
+  </script>
+  <script src="app.js"></script>
+</body>
+
 </html>

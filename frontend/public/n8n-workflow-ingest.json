@@ -1,0 +1,107 @@
+{
+  "name": "Little Ummah – MP4 Ingest (DRAFT)",
+  "_description": "Receives a multipart/form-data POST with an MP4 + topic, stores the file (Google Drive or R2), transcribes it via Whisper, then forwards to the existing content generator. Returns the same JSON shape as ziyma-content so the dashboard works unchanged.",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ziyma-ingest",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true,
+          "binaryPropertyName": "file"
+        }
+      },
+      "id": "ingest-0001-webhook",
+      "name": "Webhook – Ingest MP4",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "ziyma-ingest"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Optional shared-key auth\nconst expected = $env.DASHBOARD_SHARED_KEY;\nconst got = $json.headers['x-ziyma-key'];\nif (expected && got !== expected) {\n  return [{ json: { unauthorized: true, status: 401 } }];\n}\nreturn [{ json: { ok: true, topic: $json.body?.topic || 'untitled' } }];"
+      },
+      "id": "ingest-0002-auth",
+      "name": "Auth Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [430, 300]
+    },
+    {
+      "parameters": {
+        "_comment": "Replace with your storage of choice. Example: Google Drive upload.",
+        "operation": "upload",
+        "name": "={{ 'little-ummah-' + Date.now() + '.mp4' }}",
+        "binaryPropertyName": "file"
+      },
+      "id": "ingest-0003-upload",
+      "name": "Upload to Drive (REPLACE)",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/audio/transcriptions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer YOUR_OPENAI_KEY_HERE" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "model", "value": "whisper-1" },
+            { "name": "file", "parameterType": "formBinaryData", "inputDataFieldName": "file" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ingest-0004-whisper",
+      "name": "Whisper – Transcribe (optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [890, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SELF_BASE_URL || 'http://localhost:5678' }}/webhook/ziyma-content",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ topic: $('Webhook – Ingest MP4').first().json.body.topic, video_url: $('Upload to Drive (REPLACE)').first().json.webViewLink || '', transcript: $json.text || '' }) }}",
+        "options": {}
+      },
+      "id": "ingest-0005-callgen",
+      "name": "Call ziyma-content with transcript",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "ingest-0006-respond",
+      "name": "Respond to Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1350, 300]
+    }
+  ],
+  "connections": {
+    "Webhook – Ingest MP4": { "main": [[{ "node": "Auth Check", "type": "main", "index": 0 }]] },
+    "Auth Check": { "main": [[{ "node": "Upload to Drive (REPLACE)", "type": "main", "index": 0 }]] },
+    "Upload to Drive (REPLACE)": { "main": [[{ "node": "Whisper – Transcribe (optional)", "type": "main", "index": 0 }]] },
+    "Whisper – Transcribe (optional)": { "main": [[{ "node": "Call ziyma-content with transcript", "type": "main", "index": 0 }]] },
+    "Call ziyma-content with transcript": { "main": [[{ "node": "Respond to Dashboard", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

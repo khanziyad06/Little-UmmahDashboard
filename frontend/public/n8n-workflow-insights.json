@@ -1,0 +1,120 @@
+{
+  "name": "Little Ummah – Insights (DRAFT)",
+  "_description": "Two entry points: (1) Cron every 6 hours pulls YT/IG/FB stats for every published item and stores in MongoDB; (2) GET /webhook/ziyma-insights returns the latest cached stats to the dashboard. Replace the storage nodes with your own DB / Google Sheet.",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] }
+      },
+      "id": "insights-0001-cron",
+      "name": "Cron · every 6h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 200]
+    },
+    {
+      "parameters": {
+        "collection": "published_items",
+        "operation": "find",
+        "options": {}
+      },
+      "id": "insights-0002-readdb",
+      "name": "Read published items (REPLACE)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [430, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build platform fetches for each item\nconst out = [];\nfor (const item of $input.all()) {\n  const d = item.json;\n  if (d.youtube_id) out.push({ json: { id: d.id, platform: 'yt', url: `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${d.youtube_id}&key=${$env.YT_API_KEY}`, title: d.topic, published_at: d.published_at } });\n  if (d.ig_media_id) out.push({ json: { id: d.id, platform: 'ig', url: `https://graph.facebook.com/v18.0/${d.ig_media_id}?fields=like_count,comments_count,caption,timestamp&access_token=${$env.FB_PAGE_TOKEN}`, title: d.topic, published_at: d.published_at } });\n  if (d.fb_post_id) out.push({ json: { id: d.id, platform: 'fb', url: `https://graph.facebook.com/v18.0/${d.fb_post_id}?fields=message,reactions.summary(true),comments.summary(true),created_time&access_token=${$env.FB_PAGE_TOKEN}`, title: d.topic, published_at: d.published_at } });\n}\nreturn out;"
+      },
+      "id": "insights-0003-build",
+      "name": "Build platform calls",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 200]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "id": "insights-0004-fetch",
+      "name": "Fetch platform stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [890, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalise per-platform responses to a unified shape\nconst out = [];\nfor (const it of $input.all()) {\n  const meta = it.json.__meta || {};\n  const p = meta.platform || it.json.platform;\n  const r = it.json;\n  let views = 0, likes = 0, comments = 0;\n  if (p === 'yt' && r.items && r.items[0]) {\n    views = +r.items[0].statistics.viewCount || 0;\n    likes = +r.items[0].statistics.likeCount || 0;\n    comments = +r.items[0].statistics.commentCount || 0;\n  } else if (p === 'ig') {\n    likes = +r.like_count || 0;\n    comments = +r.comments_count || 0;\n  } else if (p === 'fb') {\n    likes = +(r.reactions && r.reactions.summary && r.reactions.summary.total_count) || 0;\n    comments = +(r.comments && r.comments.summary && r.comments.summary.total_count) || 0;\n  }\n  out.push({ json: { id: meta.id, platform: p, title: meta.title, views, likes, comments, published_at: meta.published_at, fetched_at: new Date().toISOString() } });\n}\nreturn out;"
+      },
+      "id": "insights-0005-normalise",
+      "name": "Normalise to dashboard schema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "collection": "insights_cache",
+        "operation": "insert",
+        "options": {}
+      },
+      "id": "insights-0006-store",
+      "name": "Store latest snapshot (REPLACE)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [1350, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "ziyma-insights",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "insights-0010-webhook",
+      "name": "Webhook – GET ziyma-insights",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 460],
+      "webhookId": "ziyma-insights"
+    },
+    {
+      "parameters": {
+        "collection": "insights_cache",
+        "operation": "find",
+        "options": { "sort": { "fetched_at": -1 }, "limit": 200 }
+      },
+      "id": "insights-0011-read",
+      "name": "Read insights_cache (REPLACE)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [430, 460]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ items: $input.all().map(i => i.json) }) }}",
+        "options": {}
+      },
+      "id": "insights-0012-respond",
+      "name": "Respond to Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 460]
+    }
+  ],
+  "connections": {
+    "Cron · every 6h": { "main": [[{ "node": "Read published items (REPLACE)", "type": "main", "index": 0 }]] },
+    "Read published items (REPLACE)": { "main": [[{ "node": "Build platform calls", "type": "main", "index": 0 }]] },
+    "Build platform calls": { "main": [[{ "node": "Fetch platform stats", "type": "main", "index": 0 }]] },
+    "Fetch platform stats": { "main": [[{ "node": "Normalise to dashboard schema", "type": "main", "index": 0 }]] },
+    "Normalise to dashboard schema": { "main": [[{ "node": "Store latest snapshot (REPLACE)", "type": "main", "index": 0 }]] },
+    "Webhook – GET ziyma-insights": { "main": [[{ "node": "Read insights_cache (REPLACE)", "type": "main", "index": 0 }]] },
+    "Read insights_cache (REPLACE)": { "main": [[{ "node": "Respond to Dashboard", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

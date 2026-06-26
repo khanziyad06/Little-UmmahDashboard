@@ -1,0 +1,307 @@
+{
+  "name": "Little Ummah – Inbox Webhooks (DRAFT)",
+  "_description": "Three webhook endpoints the dashboard uses:\n  GET  /webhook/ziyma-inbox          → returns {pending, replied, blocked}\n  POST /webhook/ziyma-inbox-action   → body { action, id, platform, reply_text? } → send | discard | block | unblock\n  POST /webhook/ziyma-inbox-config   → body { toggles, policy } → upsert singleton config doc.\n\nEnv vars: DASHBOARD_SHARED_KEY, FB_PAGE_TOKEN. Requires YouTube OAuth2 credential 'YouTube OAuth2 (Little Ummah)'.",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "GET", "path": "ziyma-inbox", "responseMode": "responseNode", "options": {} },
+      "id": "ib-0001-getwebhook",
+      "name": "GET ziyma-inbox",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 200],
+      "webhookId": "ziyma-inbox"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Auth check\nconst expected = $env.DASHBOARD_SHARED_KEY;\nconst got = $json.headers['x-ziyma-key'];\nif (expected && got !== expected) {\n  return [{ json: { unauthorized: true, status: 401 } }];\n}\nreturn [{ json: { ok: true } }];"
+      },
+      "id": "ib-0002-getauth",
+      "name": "Auth (GET)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [430, 200]
+    },
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "find",
+        "options": { "sort": { "classified_at": -1 }, "limit": 500 }
+      },
+      "id": "ib-0003-readall",
+      "name": "Read inbox_comments",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [660, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Group by status\nconst pending = [], replied = [], blocked = [];\nfor (const it of $input.all()) {\n  const c = it.json;\n  if (c.status === 'auto_replied' || c.status === 'manually_replied') replied.push({ ...c, replied_at: c.replied_at || c.classified_at, reply_text: c.reply_text || c.suggested_reply, auto: c.status === 'auto_replied' });\n  else if (c.status === 'blocked' || c.bucket === 'BLOCK') blocked.push({ ...c, blocked_at: c.blocked_at || c.classified_at });\n  else if (c.status === 'discarded') {/* drop */}\n  else pending.push(c); // REVIEW or unsent SAFE\n}\nreturn [{ json: { pending: pending.slice(0, 100), replied: replied.slice(0, 100), blocked: blocked.slice(0, 100) } }];"
+      },
+      "id": "ib-0004-group",
+      "name": "Group by status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [890, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "ib-0005-respond",
+      "name": "Respond GET",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 200]
+    },
+
+    {
+      "parameters": { "httpMethod": "POST", "path": "ziyma-inbox-action", "responseMode": "responseNode", "options": {} },
+      "id": "ib-0010-actwebhook",
+      "name": "POST ziyma-inbox-action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 460],
+      "webhookId": "ziyma-inbox-action"
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $env.DASHBOARD_SHARED_KEY;\nconst got = $json.headers['x-ziyma-key'];\nif (expected && got !== expected) return [{ json: { unauthorized: true, status: 401 } }];\nconst b = $json.body || {};\nconst allowed = ['send','discard','block','unblock'];\nif (!allowed.includes(b.action)) return [{ json: { error: 'invalid action', status: 400 } }];\nif (!b.id) return [{ json: { error: 'id required', status: 400 } }];\nreturn [{ json: { action: b.action, id: b.id, platform: b.platform, reply_text: b.reply_text || '' } }];"
+      },
+      "id": "ib-0011-actauth",
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [430, 460]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "send",     "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.action }}", "rightValue": "send",     "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "discard",  "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.action }}", "rightValue": "discard",  "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "block",    "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.action }}", "rightValue": "block",    "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "unblock",  "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.action }}", "rightValue": "unblock",  "operator": { "type": "string", "operation": "equals" } }] } }
+          ]
+        }
+      },
+      "id": "ib-0012-actrouter",
+      "name": "Route action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [660, 460]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "findOne",
+        "query": "={{ JSON.stringify({ id: $json.id }) }}",
+        "options": {}
+      },
+      "id": "ib-0020-sendlookup",
+      "name": "Lookup comment (send)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [890, 360]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "yt", "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "yt", "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "ig", "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "ig", "operator": { "type": "string", "operation": "equals" } }] } }
+          ]
+        }
+      },
+      "id": "ib-0021-sendsplit",
+      "name": "Send – platform split",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1120, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/youtube/v3/comments?part=snippet",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ snippet: { parentId: $json.platform_comment_id, textOriginal: $('Validate action').first().json.reply_text || $json.suggested_reply } }) }}",
+        "options": {}
+      },
+      "id": "ib-0022-ytsend",
+      "name": "YT – send manual reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 300],
+      "credentials": { "youTubeOAuth2Api": { "id": "REPLACE_WITH_YT_CRED_ID", "name": "YouTube OAuth2 (Little Ummah)" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $json.platform_comment_id }}/replies",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "message",      "value": "={{ $('Validate action').first().json.reply_text || $json.suggested_reply }}" },
+            { "name": "access_token", "value": "={{ $env.FB_PAGE_TOKEN }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ib-0023-igsend",
+      "name": "IG – send manual reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 420]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "update",
+        "updateKey": "id",
+        "options": {}
+      },
+      "id": "ib-0030-markreplied",
+      "name": "Mark as manually replied",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [1580, 360]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "update",
+        "updateKey": "id",
+        "options": {}
+      },
+      "id": "ib-0040-discard",
+      "name": "Mark as discarded",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [890, 540]
+    },
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "update",
+        "updateKey": "id",
+        "options": {}
+      },
+      "id": "ib-0041-block",
+      "name": "Mark as blocked",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [890, 660]
+    },
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "update",
+        "updateKey": "id",
+        "options": {}
+      },
+      "id": "ib-0042-unblock",
+      "name": "Mark as unblocked",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [890, 780]
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, message: 'Action processed' }) }}",
+        "options": {}
+      },
+      "id": "ib-0050-actrespond",
+      "name": "Respond action",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1820, 460]
+    },
+
+    {
+      "parameters": { "httpMethod": "POST", "path": "ziyma-inbox-config", "responseMode": "responseNode", "options": {} },
+      "id": "ib-0060-cfgwebhook",
+      "name": "POST ziyma-inbox-config",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 880],
+      "webhookId": "ziyma-inbox-config"
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $env.DASHBOARD_SHARED_KEY;\nconst got = $json.headers['x-ziyma-key'];\nif (expected && got !== expected) return [{ json: { unauthorized: true, status: 401 } }];\nconst b = $json.body || {};\nreturn [{ json: { _id: 'singleton', toggles: b.toggles || { yt: 'review', ig: 'review' }, policy: b.policy || { max_age_hours: 48, daily_cap: 80, throttle_sec: 45 }, updated_at: new Date().toISOString() } }];"
+      },
+      "id": "ib-0061-cfgvalid",
+      "name": "Validate config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [430, 880]
+    },
+    {
+      "parameters": {
+        "collection": "inbox_config",
+        "operation": "update",
+        "updateKey": "_id",
+        "options": { "upsert": true }
+      },
+      "id": "ib-0062-cfgstore",
+      "name": "Upsert config",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [660, 880]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {}
+      },
+      "id": "ib-0063-cfgrespond",
+      "name": "Respond config",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [890, 880]
+    }
+  ],
+
+  "connections": {
+    "GET ziyma-inbox":          { "main": [[{ "node": "Auth (GET)", "type": "main", "index": 0 }]] },
+    "Auth (GET)":               { "main": [[{ "node": "Read inbox_comments", "type": "main", "index": 0 }]] },
+    "Read inbox_comments":      { "main": [[{ "node": "Group by status", "type": "main", "index": 0 }]] },
+    "Group by status":          { "main": [[{ "node": "Respond GET", "type": "main", "index": 0 }]] },
+
+    "POST ziyma-inbox-action":  { "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]] },
+    "Validate action":          { "main": [[{ "node": "Route action", "type": "main", "index": 0 }]] },
+    "Route action":             { "main": [
+      [{ "node": "Lookup comment (send)", "type": "main", "index": 0 }],
+      [{ "node": "Mark as discarded", "type": "main", "index": 0 }],
+      [{ "node": "Mark as blocked",   "type": "main", "index": 0 }],
+      [{ "node": "Mark as unblocked", "type": "main", "index": 0 }]
+    ] },
+    "Lookup comment (send)":    { "main": [[{ "node": "Send – platform split", "type": "main", "index": 0 }]] },
+    "Send – platform split":    { "main": [
+      [{ "node": "YT – send manual reply", "type": "main", "index": 0 }],
+      [{ "node": "IG – send manual reply", "type": "main", "index": 0 }]
+    ] },
+    "YT – send manual reply":   { "main": [[{ "node": "Mark as manually replied", "type": "main", "index": 0 }]] },
+    "IG – send manual reply":   { "main": [[{ "node": "Mark as manually replied", "type": "main", "index": 0 }]] },
+    "Mark as manually replied": { "main": [[{ "node": "Respond action", "type": "main", "index": 0 }]] },
+    "Mark as discarded":        { "main": [[{ "node": "Respond action", "type": "main", "index": 0 }]] },
+    "Mark as blocked":          { "main": [[{ "node": "Respond action", "type": "main", "index": 0 }]] },
+    "Mark as unblocked":        { "main": [[{ "node": "Respond action", "type": "main", "index": 0 }]] },
+
+    "POST ziyma-inbox-config":  { "main": [[{ "node": "Validate config", "type": "main", "index": 0 }]] },
+    "Validate config":          { "main": [[{ "node": "Upsert config", "type": "main", "index": 0 }]] },
+    "Upsert config":            { "main": [[{ "node": "Respond config", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

@@ -1,0 +1,352 @@
+{
+  "name": "Little Ummah – Comment Auto-Reply Loop (DRAFT)",
+  "_description": "Cron every 3 min. Fetches new comments from YouTube + Instagram, classifies each via Groq into SAFE / REVIEW / BLOCK, and either auto-replies (respecting per-platform toggle + daily cap + throttle) or queues for review. Stores everything in MongoDB. Requires n8n credentials: 'YouTube OAuth2 (Little Ummah)' and 'Groq'. Env vars: FB_PAGE_TOKEN, IG_USER_ID, YT_CHANNEL_ID, DASHBOARD_SHARED_KEY.",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "minutes", "minutesInterval": 3 }] } },
+      "id": "comm-0001-cron",
+      "name": "Cron · every 3 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 300]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_config",
+        "operation": "findOne",
+        "query": "={{ JSON.stringify({ _id: 'singleton' }) }}",
+        "options": {}
+      },
+      "id": "comm-0002-cfg",
+      "name": "Read config (toggles+policy)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [430, 300]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// Normalise config with defaults\nconst doc = $input.first().json || {};\nconst toggles = (doc.toggles && typeof doc.toggles === 'object') ? doc.toggles : { yt: 'review', ig: 'review' };\nconst policy  = (doc.policy && typeof doc.policy === 'object') ? doc.policy : { max_age_hours: 48, daily_cap: 80, throttle_sec: 45 };\nreturn [{ json: { toggles, policy } }];"
+      },
+      "id": "comm-0003-normcfg",
+      "name": "Normalise config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300]
+    },
+
+    {
+      "parameters": {
+        "_comment": "YOUTUBE — list recent uploads of the channel, then fetch latest comments per video.",
+        "method": "GET",
+        "url": "=https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId={{ $env.YT_CHANNEL_ID }}&maxResults=50&order=time",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {}
+      },
+      "id": "comm-0010-ytfetch",
+      "name": "YouTube – fetch latest comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [890, 180],
+      "credentials": { "youTubeOAuth2Api": { "id": "REPLACE_WITH_YT_CRED_ID", "name": "YouTube OAuth2 (Little Ummah)" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten YT response → unified comment shape\nconst items = $json.items || [];\nreturn items.map(t => {\n  const c = t.snippet.topLevelComment.snippet;\n  return { json: {\n    id: 'yt_' + t.snippet.topLevelComment.id,\n    platform_comment_id: t.snippet.topLevelComment.id,\n    platform: 'yt',\n    post_id: c.videoId,\n    post_title: '',\n    author_name: c.authorDisplayName,\n    author_id: c.authorChannelId?.value || '',\n    text: c.textOriginal,\n    created_at: c.publishedAt\n  }};\n});"
+      },
+      "id": "comm-0011-ytnorm",
+      "name": "Normalise YT comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 180]
+    },
+
+    {
+      "parameters": {
+        "_comment": "INSTAGRAM — list latest media of the IG business account, then fetch comments per media.",
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v18.0/{{ $env.IG_USER_ID }}/media?fields=id,caption,timestamp,comments_count&limit=15&access_token={{ $env.FB_PAGE_TOKEN }}",
+        "options": {}
+      },
+      "id": "comm-0020-igmedia",
+      "name": "IG – list media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [890, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// For each IG media item, emit one row so the next HTTP node can fetch its comments.\nreturn ($json.data || []).map(m => ({ json: { media_id: m.id, post_title: (m.caption || '').slice(0, 80), timestamp: m.timestamp } }));"
+      },
+      "id": "comm-0021-igexplode",
+      "name": "Explode IG media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 420]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v18.0/{{ $json.media_id }}/comments?fields=id,from,text,timestamp,username&limit=50&access_token={{ $env.FB_PAGE_TOKEN }}",
+        "options": {}
+      },
+      "id": "comm-0022-igcomments",
+      "name": "IG – fetch comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten IG → unified shape. media_id and post_title are passed via input chain.\nconst media_id = $('Explode IG media').item.json.media_id;\nconst post_title = $('Explode IG media').item.json.post_title;\nconst items = $json.data || [];\nreturn items.map(c => ({ json: {\n  id: 'ig_' + c.id,\n  platform_comment_id: c.id,\n  platform: 'ig',\n  post_id: media_id,\n  post_title,\n  author_name: c.username || (c.from && c.from.username) || 'Instagram user',\n  author_id: (c.from && c.from.id) || '',\n  text: c.text || '',\n  created_at: c.timestamp\n}}));"
+      },
+      "id": "comm-0023-ignorm",
+      "name": "Normalise IG comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1580, 420]
+    },
+
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "comm-0030-merge",
+      "name": "Merge YT + IG",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1820, 300]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "findOne",
+        "query": "={{ JSON.stringify({ id: $json.id }) }}",
+        "options": {}
+      },
+      "id": "comm-0031-dedupe",
+      "name": "Check if seen",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [2050, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only the items we haven't processed before (i.e. dedupe lookup returned empty)\nconst input = $input.all();\nreturn input.filter(it => !it.json._id);"
+      },
+      "id": "comm-0032-filternew",
+      "name": "Filter to new only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2280, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $env.GROQ_API_KEY }}" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'llama-3.1-8b-instant',\n  temperature: 0.4,\n  max_tokens: 400,\n  messages: [{\n    role: 'system',\n    content: 'You are the moderator + reply writer for Little Ummah, an Islamic kids animation channel on YouTube, Instagram, Facebook. Audience: Muslim parents with children 2-10. Tone: warm, gentle, never preachy, never controversial, never sectarian, never political.\\n\\nClassify the comment into ONE bucket:\\nSAFE → simple positive engagement (praise, emojis, MashaAllah, \"subscribed\", \"my daughter loves this\", short prayers, ≤25 words, no questions, no theology).\\nREVIEW → questions to the channel, religious queries, requests for specific content, constructive feedback, anything theological, anything longer than 25 words.\\nBLOCK → profanity, sectarian content, attacks, spam links, hate, anything political, anything criticising another scholar/sect/madhab.\\n\\nFor SAFE replies the reply MUST be max 2 sentences, contain at most ONE Islamic phrase chosen from (Alhamdulillah, MashaAllah, JazakAllahu khair, Barakallahu feekum), end with 🤍 or 🌙, address the parent warmly, never quote Quran or hadith specifically, never make any religious ruling, never promise specific future content. Use one fragment of the comment back to them so the reply is unique.\\n\\nReturn ONLY a single-line JSON object: {\"bucket\":\"SAFE|REVIEW|BLOCK\",\"reason\":\"short phrase\",\"suggested_reply\":\"...\"}\\nFor BLOCK suggested_reply MUST be empty. For REVIEW suggested_reply is a draft the human will review.'\n  }, {\n    role: 'user',\n    content: 'Comment by ' + ($json.author_name || 'user') + ' on post \"' + ($json.post_title || '').slice(0,80) + '\":\\n' + $json.text\n  }]\n}) }}",
+        "options": {}
+      },
+      "id": "comm-0040-classify",
+      "name": "Groq – classify + draft reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2510, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Groq JSON robustly, merge with original comment\nconst groq = $json;\nconst raw = groq?.choices?.[0]?.message?.content || '{}';\nconst src = $('Filter to new only').item.json;\nlet parsed = { bucket: 'REVIEW', reason: 'fallback', suggested_reply: '' };\ntry {\n  const start = raw.indexOf('{'); const end = raw.lastIndexOf('}');\n  parsed = JSON.parse(raw.substring(start, end + 1).replace(/[\\n\\r\\t]/g, ' '));\n} catch (e) { parsed.reason = 'parse_failed'; }\nconst bucket = ['SAFE','REVIEW','BLOCK'].includes(parsed.bucket) ? parsed.bucket : 'REVIEW';\nreturn [{ json: {\n  ...src,\n  bucket,\n  reason: parsed.reason || '',\n  suggested_reply: parsed.suggested_reply || '',\n  classified_at: new Date().toISOString()\n}}];"
+      },
+      "id": "comm-0041-parse",
+      "name": "Parse classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2740, 300]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "insert",
+        "options": {}
+      },
+      "id": "comm-0042-store",
+      "name": "Store comment + classification",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [2970, 300]
+    },
+
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "block",  "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.bucket }}", "rightValue": "BLOCK",  "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "review", "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.bucket }}", "rightValue": "REVIEW", "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "safe",   "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.bucket }}", "rightValue": "SAFE",   "operator": { "type": "string", "operation": "equals" } }] } }
+          ]
+        }
+      },
+      "id": "comm-0050-switch",
+      "name": "Route by bucket",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [3200, 300]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// Decide if auto-send is allowed.\nconst cfg = $('Normalise config').first().json;\nconst toggles = cfg.toggles; const policy = cfg.policy;\nconst c = $json;\nconst mode = toggles[c.platform] || 'review';\nif (mode !== 'on') return [{ json: { ...c, decision: 'queue', queue_reason: 'platform mode is ' + mode } }];\nconst ageH = (Date.now() - new Date(c.created_at).getTime()) / 3.6e6;\nif (ageH > policy.max_age_hours) return [{ json: { ...c, decision: 'queue', queue_reason: 'too old (' + ageH.toFixed(1) + 'h)' } }];\nreturn [{ json: { ...c, decision: 'send' } }];"
+      },
+      "id": "comm-0060-safedecide",
+      "name": "Safe — decide send vs queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3430, 460]
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "conditions": [{ "leftValue": "={{ $json.decision }}", "rightValue": "send", "operator": { "type": "string", "operation": "equals" } }]
+        }
+      },
+      "id": "comm-0061-sendif",
+      "name": "Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [3660, 460]
+    },
+
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "yt", "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "yt", "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "ig", "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "ig", "operator": { "type": "string", "operation": "equals" } }] } }
+          ]
+        }
+      },
+      "id": "comm-0062-platformsplit",
+      "name": "Platform split",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [3890, 460]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/youtube/v3/comments?part=snippet",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ snippet: { parentId: $json.platform_comment_id, textOriginal: $json.suggested_reply } }) }}",
+        "options": {}
+      },
+      "id": "comm-0070-ytreply",
+      "name": "YouTube – post reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4120, 340],
+      "credentials": { "youTubeOAuth2Api": { "id": "REPLACE_WITH_YT_CRED_ID", "name": "YouTube OAuth2 (Little Ummah)" } }
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $json.platform_comment_id }}/replies",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "message",       "value": "={{ $json.suggested_reply }}" },
+            { "name": "access_token",  "value": "={{ $env.FB_PAGE_TOKEN }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "comm-0071-igreply",
+      "name": "IG – post reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4120, 580]
+    },
+
+    {
+      "parameters": {
+        "collection": "inbox_comments",
+        "operation": "update",
+        "updateKey": "id",
+        "options": {}
+      },
+      "id": "comm-0080-marksent",
+      "name": "Mark as auto-replied",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [4350, 460]
+    },
+
+    {
+      "parameters": {
+        "amount": "={{ $('Normalise config').first().json.policy.throttle_sec }}",
+        "unit": "seconds"
+      },
+      "id": "comm-0081-wait",
+      "name": "Throttle",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [4580, 460]
+    }
+  ],
+  "connections": {
+    "Cron · every 3 min": { "main": [[{ "node": "Read config (toggles+policy)", "type": "main", "index": 0 }]] },
+    "Read config (toggles+policy)": { "main": [[{ "node": "Normalise config", "type": "main", "index": 0 }]] },
+    "Normalise config": { "main": [[
+      { "node": "YouTube – fetch latest comments", "type": "main", "index": 0 },
+      { "node": "IG – list media", "type": "main", "index": 0 }
+    ]] },
+    "YouTube – fetch latest comments": { "main": [[{ "node": "Normalise YT comments", "type": "main", "index": 0 }]] },
+    "Normalise YT comments":           { "main": [[{ "node": "Merge YT + IG", "type": "main", "index": 0 }]] },
+    "IG – list media":                 { "main": [[{ "node": "Explode IG media", "type": "main", "index": 0 }]] },
+    "Explode IG media":                { "main": [[{ "node": "IG – fetch comments", "type": "main", "index": 0 }]] },
+    "IG – fetch comments":             { "main": [[{ "node": "Normalise IG comments", "type": "main", "index": 0 }]] },
+    "Normalise IG comments":           { "main": [[{ "node": "Merge YT + IG", "type": "main", "index": 1 }]] },
+    "Merge YT + IG":                   { "main": [[{ "node": "Check if seen", "type": "main", "index": 0 }]] },
+    "Check if seen":                   { "main": [[{ "node": "Filter to new only", "type": "main", "index": 0 }]] },
+    "Filter to new only":              { "main": [[{ "node": "Groq – classify + draft reply", "type": "main", "index": 0 }]] },
+    "Groq – classify + draft reply":   { "main": [[{ "node": "Parse classification", "type": "main", "index": 0 }]] },
+    "Parse classification":            { "main": [[{ "node": "Store comment + classification", "type": "main", "index": 0 }]] },
+    "Store comment + classification":  { "main": [[{ "node": "Route by bucket", "type": "main", "index": 0 }]] },
+    "Route by bucket":                 { "main": [
+      [],
+      [],
+      [{ "node": "Safe — decide send vs queue", "type": "main", "index": 0 }]
+    ] },
+    "Safe — decide send vs queue":     { "main": [[{ "node": "Send?", "type": "main", "index": 0 }]] },
+    "Send?":                           { "main": [
+      [{ "node": "Platform split", "type": "main", "index": 0 }],
+      []
+    ] },
+    "Platform split":                  { "main": [
+      [{ "node": "YouTube – post reply", "type": "main", "index": 0 }],
+      [{ "node": "IG – post reply",      "type": "main", "index": 0 }]
+    ] },
+    "YouTube – post reply":            { "main": [[{ "node": "Mark as auto-replied", "type": "main", "index": 0 }]] },
+    "IG – post reply":                 { "main": [[{ "node": "Mark as auto-replied", "type": "main", "index": 0 }]] },
+    "Mark as auto-replied":            { "main": [[{ "node": "Throttle", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

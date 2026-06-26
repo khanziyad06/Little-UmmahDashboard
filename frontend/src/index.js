@@ -1,23 +1,7 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import "@/index.css";
-import App from "@/App";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </React.StrictMode>,
-);
+// Little Ummah dashboard is a static site served from /public.
+// The React entry is intentionally a no-op so it never interferes with the static page.
+const rootEl = document.getElementById("root");
+if (rootEl) {
+  // eslint-disable-next-line no-console
+  console.log("React root present (unused in static dashboard mode).");
+}

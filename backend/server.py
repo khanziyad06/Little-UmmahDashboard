@@ -1,7 +1,9 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Request
+from fastapi.responses import Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+import httpx
 import os
 import logging
 from pathlib import Path
@@ -65,6 +67,60 @@ async def get_status_checks():
             check['timestamp'] = datetime.fromisoformat(check['timestamp'])
     
     return status_checks
+
+# ── n8n Webhook Proxy ──────────────────────────────────────────────
+# Forwards dashboard requests to the user's n8n instance server-side so
+# the browser never hits CORS. The dashboard sends the n8n base URL in
+# the x-n8n-url header. Path maps to {base}/webhook/{path}.
+# ───────────────────────────────────────────────────────────────────
+@app.api_route("/api/n8n/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def n8n_proxy(path: str, request: Request):
+    n8n_base = request.headers.get("x-n8n-url", "").rstrip("/")
+    if not n8n_base:
+        return Response(
+            content='{"error":"x-n8n-url header is missing"}',
+            status_code=400,
+            media_type="application/json",
+        )
+
+    target_url = f"{n8n_base}/webhook/{path}"
+
+    fwd_headers = {"ngrok-skip-browser-warning": "true"}
+    if request.headers.get("x-ziyma-key"):
+        fwd_headers["x-ziyma-key"] = request.headers["x-ziyma-key"]
+    content_type = request.headers.get("content-type", "")
+    if content_type:
+        fwd_headers["content-type"] = content_type
+
+    body = await request.body()
+    query = str(request.query_params) if request.query_params else ""
+    full_url = f"{target_url}?{query}" if query else target_url
+
+    req_kwargs = {"method": request.method, "url": full_url, "headers": fwd_headers}
+    if request.method in ("POST", "PUT", "PATCH") or body:
+        req_kwargs["content"] = body
+
+    async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as http_client:
+        try:
+            resp = await http_client.request(**req_kwargs)
+            logger.info("PROXY %s %s -> %s", request.method, full_url, resp.status_code)
+        except httpx.ConnectError:
+            return Response(
+                content='{"error":"Cannot reach n8n. Is it running and is the URL correct?"}',
+                status_code=502, media_type="application/json",
+            )
+        except httpx.TimeoutException:
+            return Response(
+                content='{"error":"n8n request timed out"}',
+                status_code=504, media_type="application/json",
+            )
+
+    return Response(
+        content=resp.content,
+        status_code=resp.status_code,
+        media_type=resp.headers.get("content-type", "application/json"),
+    )
+
 
 # Include the router in the main app
 app.include_router(api_router)
