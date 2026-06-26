@@ -18,18 +18,18 @@ const STORAGE_KEYS = {
   inboxPolicy: 'lu_inbox_policy',
 };
 
-// Webhook paths (relative to base n8n URL)
+// Backend API routes (n8n removed — handled directly by our FastAPI backend)
 const HOOKS = {
-  content: 'ziyma-content',
-  publish: 'ziyma-publish',
-  ingest: 'ziyma-ingest',
-  insights: 'ziyma-insights',
-  schedule: 'ziyma-schedule',
-  inbox: 'ziyma-inbox',
-  inboxAction: 'ziyma-inbox-action',
-  inboxConfig: 'ziyma-inbox-config',
-  syncInbox: 'ziyma_sync_inbox',
-  syncInsights: 'ziyma_sync_insights',
+  content: 'generate',
+  publish: 'publish',
+  ingest: 'ingest',
+  insights: 'insights',
+  schedule: 'schedule',
+  inbox: 'inbox',
+  inboxAction: 'inbox/action',
+  inboxConfig: 'inbox/config',
+  syncInbox: 'inbox/sync',
+  syncInsights: 'insights/sync',
 };
 
 // --- Current State ---
@@ -53,10 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function checkSetup() {
-  const url = localStorage.getItem(STORAGE_KEYS.n8nUrl);
+  // Backend is built-in now — no external setup banner needed.
   const banner = document.getElementById('setupBanner');
-  if (!url) banner.classList.add('active');
-  else banner.classList.remove('active');
+  if (banner) banner.classList.remove('active');
 }
 
 function loadSettings() {
@@ -80,43 +79,32 @@ function loadSettings() {
 }
 
 // ==============================
-// API HELPER (adds shared-key header)
+// API HELPER (calls our backend directly)
 // ==============================
 function getBaseUrl() {
-  const url = localStorage.getItem(STORAGE_KEYS.n8nUrl);
-  if (!url) return null;
-  return url.replace(/\/$/, '');
+  // Backend lives at /api on the same origin — always available.
+  return '/api';
 }
 
 function authHeaders(extra = {}) {
-  const key = localStorage.getItem(STORAGE_KEYS.sharedKey) || '';
-  return key ? { 'x-ziyma-key': key, ...extra } : { ...extra };
+  return { ...extra };
 }
 
 async function apiFetch(path, opts = {}) {
-  const base = getBaseUrl();
-  if (!base) throw new Error('n8n URL not configured');
-
-  // Strip the /webhook/ prefix from the path — the proxy adds it back
-  const cleanPath = path.replace(/^\/webhook\//, '');
+  const cleanPath = path.replace(/^\/+/, '');
 
   const isForm = opts.body instanceof FormData;
   const headers = isForm
-    ? authHeaders({ 'x-n8n-url': base, ...(opts.headers || {}) })
-    : authHeaders({ 'Content-Type': 'application/json', 'x-n8n-url': base, ...(opts.headers || {}) });
+    ? { ...(opts.headers || {}) }
+    : { 'Content-Type': 'application/json', ...(opts.headers || {}) };
 
-  // Route through the backend proxy (same origin → no CORS)
-  const res = await fetch(`/api/n8n/${cleanPath}`, { ...opts, headers });
+  const res = await fetch(`/api/${cleanPath}`, { ...opts, headers });
   if (!res.ok) throw new Error(`Server responded with ${res.status}`);
-  
-  // Handle n8n's "0 items" empty response behavior
+
   const text = await res.clone().text();
   if (!text.trim()) {
-    return {
-      json: async () => ({ pending: [], replied: [], blocked: [], items: [] })
-    };
+    return { json: async () => ({ pending: [], replied: [], blocked: [], items: [] }) };
   }
-
   return res;
 }
 
@@ -132,9 +120,9 @@ function switchPage(pageName, el) {
 
   if (pageName === 'dashboard') renderDashboard();
   if (pageName === 'history') renderHistory();
-  if (pageName === 'insights') renderInsights();
+  if (pageName === 'insights') { renderInsights(); refreshInsights(); }
   if (pageName === 'scheduled') renderScheduled();
-  if (pageName === 'inbox') renderInbox();
+  if (pageName === 'inbox') { renderInbox(); refreshInbox(); }
 
   closeSidebar();
 }
