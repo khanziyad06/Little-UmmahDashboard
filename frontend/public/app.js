@@ -42,15 +42,62 @@ let inboxTab = 'pending';
 // INITIALIZATION
 // ==============================
 document.addEventListener('DOMContentLoaded', () => {
+  initAuthGate();
+});
+
+// ==============================
+// AUTH GATE (single-user login)
+// ==============================
+function initAuthGate() {
+  if (localStorage.getItem('lu_token')) { showApp(); initApp(); }
+  else { showLogin(); }
+}
+
+let _appInited = false;
+function initApp() {
+  if (_appInited) return;
+  _appInited = true;
   loadSettings();
   renderDashboard();
   checkSetup();
   wireUploadField();
+  const ti = document.getElementById('topicInput');
+  if (ti) ti.addEventListener('keydown', e => { if (e.key === 'Enter') generateContent(); });
+}
 
-  document.getElementById('topicInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') generateContent();
-  });
-});
+function showLogin() {
+  const ls = document.getElementById('loginScreen');
+  if (ls) ls.style.display = 'flex';
+  document.querySelectorAll('.app-layout, .mobile-header').forEach(e => e.style.display = 'none');
+}
+function showApp() {
+  const ls = document.getElementById('loginScreen');
+  if (ls) ls.style.display = 'none';
+  const al = document.querySelector('.app-layout'); if (al) al.style.display = '';
+  const mh = document.querySelector('.mobile-header'); if (mh) mh.style.display = '';
+}
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.detail || 'Login failed'; return; }
+    localStorage.setItem('lu_token', data.token);
+    showApp(); initApp();
+  } catch (e) {
+    errEl.textContent = 'Could not connect. Please try again.';
+  }
+}
+function logout() {
+  localStorage.removeItem('lu_token');
+  location.reload();
+}
 
 function checkSetup() {
   // Backend is built-in now — no external setup banner needed.
@@ -66,10 +113,11 @@ function loadSettings() {
   const sharedKey = localStorage.getItem(STORAGE_KEYS.sharedKey) || '';
   const policy = getInboxPolicy();
 
-  document.getElementById('n8nUrl').value = url;
-  document.getElementById('channelName').value = channel;
-  document.getElementById('fbPageId').value = fbId;
-  document.getElementById('igAccountId').value = igId;
+  const _set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  _set('n8nUrl', url);
+  _set('channelName', channel);
+  _set('fbPageId', fbId);
+  _set('igAccountId', igId);
   const sk = document.getElementById('sharedKey');
   if (sk) sk.value = sharedKey;
 
@@ -92,13 +140,17 @@ function authHeaders(extra = {}) {
 
 async function apiFetch(path, opts = {}) {
   const cleanPath = path.replace(/^\/+/, '');
+  const token = localStorage.getItem('lu_token') || '';
 
   const isForm = opts.body instanceof FormData;
-  const headers = isForm
-    ? { ...(opts.headers || {}) }
-    : { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const headers = {
+    ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+    ...(opts.headers || {}),
+  };
 
   const res = await fetch(`/api/${cleanPath}`, { ...opts, headers });
+  if (res.status === 401) { logout(); throw new Error('Session expired — please log in again'); }
   if (!res.ok) throw new Error(`Server responded with ${res.status}`);
 
   const text = await res.clone().text();
@@ -246,7 +298,7 @@ function displayResults(data) {
   document.getElementById('ytDesc').value = data.youtube_description || '';
   document.getElementById('ytTags').value = data.youtube_tags || '';
   document.getElementById('igCaption').value = data.instagram_caption || '';
-  document.getElementById('fbCaption').value = data.facebook_caption || '';
+  const _fb = document.getElementById('fbCaption'); if (_fb) _fb.value = data.facebook_caption || '';
 
   // Reset schedule picker
   const sched = document.getElementById('scheduleAt');
@@ -281,7 +333,7 @@ async function submitDecision(decision) {
     youtube_description: document.getElementById('ytDesc').value,
     youtube_tags: document.getElementById('ytTags').value,
     instagram_caption: document.getElementById('igCaption').value,
-    facebook_caption: document.getElementById('fbCaption').value,
+    facebook_caption: (document.getElementById('fbCaption') || {}).value || '',
     decided_at: new Date().toISOString(),
     publish_at: scheduleAt || null,
   };
@@ -488,9 +540,10 @@ function renderDashboard() {
 
   const maxPosts = Math.max(approved.length, 1);
   const pct = `${(approved.length / maxPosts) * 100}%`;
-  document.getElementById('chartYt').style.width = pct;
-  document.getElementById('chartIg').style.width = pct;
-  document.getElementById('chartFb').style.width = pct;
+  const _bar = (id) => { const el = document.getElementById(id); if (el) el.style.width = pct; };
+  _bar('chartYt');
+  _bar('chartIg');
+  _bar('chartFb');
 
   renderActivity(history.slice(0, 5));
 }
@@ -711,9 +764,10 @@ function saveSharedKey() {
 }
 
 function saveChannelSettings() {
-  localStorage.setItem(STORAGE_KEYS.channelName, document.getElementById('channelName').value);
-  localStorage.setItem(STORAGE_KEYS.fbPageId, document.getElementById('fbPageId').value);
-  localStorage.setItem(STORAGE_KEYS.igAccountId, document.getElementById('igAccountId').value);
+  const _v = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+  localStorage.setItem(STORAGE_KEYS.channelName, _v('channelName'));
+  localStorage.setItem(STORAGE_KEYS.fbPageId, _v('fbPageId'));
+  localStorage.setItem(STORAGE_KEYS.igAccountId, _v('igAccountId'));
   showToast('Channel info saved ✅', 'success');
 }
 

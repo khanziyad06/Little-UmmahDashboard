@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only end-to-end UI testing of Little Ummah dashboard. 7 of 8 specified user flows pass cleanly. Only one issue: the Logout button is completely missing from the rendered UI (no element with data-testid='logout-button' exists in index.html, although the logout() JS function is defined in app.js). All other features render correctly: login gate (success+failure), dashboard platform breakdown shows only YouTube/Instagram (no Facebook), Insights auto-loads with real numbers (Views 42.4K, Likes 4.9K, Comments 90) and 12 YouTube items with only All/YouTube/Instagram filter pills (no Facebook), Inbox auto-loads ~62 pending comments with author + text + AI suggested reply (✨🤍 for praise/emoji like 'subhanallah' and 'Mashallah ❤❤❤❤❤'), Send reply on YouTube comment returns toast 'Reply saved. Connect YouTube channel (OAuth) to post automatically.', Create Content has only YouTube/Instagram (no Facebook tab), Settings shows only Channel Name + IG Business Account ID + Comment policy + Data management (no n8n, no Facebook Page ID).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Sidebar / app shell",
+        "issue": "Logout button is missing from the DOM. No element with data-testid='logout-button' (or any other logout trigger) exists in /app/frontend/public/index.html, although the logout() function is defined in /app/frontend/public/app.js (lines 97-...). User has no way to log out from the UI.",
+        "selector": "[data-testid='logout-button']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add a Logout button to the sidebar in /app/frontend/public/index.html with data-testid='logout-button' and onclick='logout()'. Suggested placement: at the bottom of the .sidebar/.nav block, below the Settings nav item or near the 'CRAFTED BY ZIYMA SYSTEMS' footer. The existing logout() function in app.js already clears localStorage['lu_token'] and re-renders the auth gate, so only the trigger element is missing."
+  ],
+  "critical_code_review_comments": [
+    "app.js still contains a lot of dead n8n + Facebook code paths (STORAGE_KEYS.n8nUrl, pushConfigToN8n(), fbCaption getters, 'Facebook Caption' in render templates, fb branch in platform map). They are not currently exposed in the UI (index.html has no Facebook/n8n elements) so they don't affect users, but they will produce confusing behaviour if any of those JS functions are ever called. Recommend removing the dead branches to avoid future regressions.",
+    "Static frontend is served from /app/frontend/public via react-scripts dev server (the React bundle is a no-op). This works for preview but is not idiomatic. Consider moving the static HTML to a dedicated static server or building it into the React app for production.",
+    "Login error message is hardcoded in English ('Invalid email or password') — fine for now but worth noting since the rest of the app uses Urdu/Arabic phrases.",
+    "Inbox 'Pending review' count showed 62 after a Send action (was 61 before) — this is a side-effect of the inbox auto-syncing fresh comments from YouTube during the test, NOT a bug. The replied comment did disappear from the top of the pending list, confirming the move to Replied tab works."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "skipped (frontend-only request)",
+    "frontend": "87.5% (7/8 flows pass; logout button missing)"
+  },
+  "test_credentials": "khantahseen025@ymail.com / Littleummah12345 (from /app/memory/test_credentials.md) — verified working",
+  "seed_data_creation": "None. Used live YouTube data already pulled by the backend.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Single static-HTML frontend at /app/frontend/public/index.html + app.js. Login gate works via lu_token localStorage. Use data-testid selectors: login-email-input, login-password-input, login-submit-button, login-error. Nav uses data-page attributes: dashboard/create/inbox/insights/scheduled/history/settings. After main agent adds the logout button (with data-testid='logout-button'), retest just that flow: login → click logout-button → expect to see login-submit-button again and lu_token cleared from localStorage. Everything else is already passing.",
+  "rca of the issue": "Logout button missing — RCA: index.html sidebar (lines ~120-180) lists only nav links for the 7 pages (dashboard/create/inbox/insights/scheduled/history/settings) plus a 'CRAFTED BY ZIYMA SYSTEMS' footer. There is no `<button>` or `<a>` element that calls logout(). The logout() function in app.js (line 97) correctly removes lu_token from localStorage and shows the login overlay — only the trigger element is missing. Reproduction: log in successfully, scan sidebar/header — no logout control anywhere. Mitigation: add a single button such as `<button data-testid='logout-button' onclick='logout()' class='nav-item'>Logout</button>` inside the sidebar."
+}

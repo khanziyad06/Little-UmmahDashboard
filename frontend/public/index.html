@@ -42,6 +42,25 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
+  <!-- ===== Login Screen ===== -->
+  <div id="loginScreen" style="display:none;position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#0E4D33,#0a3a27);align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;">
+    <div style="background:#fffdf8;border-radius:20px;padding:40px 36px;width:min(92vw,400px);box-shadow:0 24px 60px rgba(0,0,0,.32);">
+      <div style="text-align:center;font-size:42px;line-height:1;">🌙</div>
+      <h2 style="text-align:center;margin:10px 0 2px;font-family:'Fraunces',serif;color:#0E4D33;font-size:24px;">Little Ummah</h2>
+      <p style="text-align:center;color:#8a8475;font-size:13px;margin:0 0 24px;">Content Studio — please sign in</p>
+      <label style="display:block;font-size:13px;font-weight:600;color:#3d3a33;margin-bottom:6px;">Email</label>
+      <input id="loginEmail" data-testid="login-email-input" type="email" autocomplete="username"
+        style="width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #e3ddcf;border-radius:10px;margin-bottom:14px;font-size:14px;" placeholder="you@email.com">
+      <label style="display:block;font-size:13px;font-weight:600;color:#3d3a33;margin-bottom:6px;">Password</label>
+      <input id="loginPassword" data-testid="login-password-input" type="password" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')doLogin()"
+        style="width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #e3ddcf;border-radius:10px;margin-bottom:8px;font-size:14px;" placeholder="••••••••">
+      <div id="loginError" data-testid="login-error" style="color:#c0392b;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
+      <button data-testid="login-submit-button" onclick="doLogin()"
+        style="width:100%;padding:13px;background:#0E4D33;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;">Sign in</button>
+    </div>
+  </div>
+
   <!-- Loading Overlay -->
   <div class="loading-overlay" id="loadingOverlay">
     <div class="loader-card">
@@ -200,7 +219,7 @@
           <div class="banner-icon">⚡</div>
           <div class="banner-body">
             <h3>Quick Setup Required</h3>
-            <p>Connect your n8n instance to start generating content. Open Settings and add your webhook URL.</p>
+            <p>Sign in to start generating content for Little Ummah.</p>
           </div>
           <button class="btn btn-ghost btn-sm"
             onclick="switchPage('settings', document.querySelector('[data-page=settings]'))">Open Settings →</button>
@@ -291,12 +310,6 @@
                   <div class="chart-bar tone-gold" id="chartIg" style="width:0%"></div>
                 </div>
               </div>
-              <div class="chart-row">
-                <span class="chart-label"><span class="platform-pip fb"></span> Facebook</span>
-                <div class="chart-bar-wrapper">
-                  <div class="chart-bar tone-rose" id="chartFb" style="width:0%"></div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -340,7 +353,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Upload MP4 <span class="opt">(optional · sent to n8n /ziyma-ingest)</span></label>
+            <label class="form-label">Upload MP4 <span class="opt">(optional)</span></label>
             <label class="upload-zone" for="videoFileInput">
               <input type="file" id="videoFileInput" accept="video/mp4,video/*" hidden>
               <span class="upload-icon">
@@ -440,9 +453,6 @@
             <button class="platform-tab" onclick="switchPlatformTab('ig', this)">
               <span class="dot dot-ig"></span> Instagram
             </button>
-            <button class="platform-tab" onclick="switchPlatformTab('fb', this)">
-              <span class="dot dot-fb"></span> Facebook
-            </button>
           </div>
 
           <!-- YouTube Panel -->
@@ -467,14 +477,6 @@
             <div class="form-group">
               <label class="form-label">Instagram Caption</label>
               <textarea class="form-textarea" id="igCaption" rows="6"></textarea>
-            </div>
-          </div>
-
-          <!-- Facebook Panel -->
-          <div class="platform-panel" id="panel-fb">
-            <div class="form-group">
-              <label class="form-label">Facebook Caption</label>
-              <textarea class="form-textarea" id="fbCaption" rows="6"></textarea>
             </div>
           </div>
 
@@ -564,7 +566,7 @@
         <div class="page-header">
           <div class="page-eyebrow">Performance</div>
           <h1>Content insights<span class="title-accent">✦</span></h1>
-          <p>Real engagement pulled from YouTube, Instagram and Facebook via your n8n workflow.</p>
+          <p>Real engagement pulled live from YouTube and Instagram.</p>
         </div>
 
         <div class="insights-toolbar">
@@ -631,8 +633,6 @@
                 YouTube</button>
               <button class="filter-pill" onclick="filterInsights('ig', this)"><span class="platform-pip ig"></span>
                 Instagram</button>
-              <button class="filter-pill" onclick="filterInsights('fb', this)"><span class="platform-pip fb"></span>
-                Facebook</button>
             </div>
           </div>
           <div id="insightsTable"></div>
@@ -683,55 +683,12 @@
         <div class="page-header">
           <div class="page-eyebrow">Configuration</div>
           <h1>Settings<span class="title-accent">✦</span></h1>
-          <p>Configure your n8n connection and channel preferences.</p>
+          <p>Configure your channel preferences.</p>
         </div>
 
         <div class="settings-group">
           <div class="settings-head">
             <div class="settings-num">01</div>
-            <div>
-              <div class="card-kicker">Connection</div>
-              <div class="card-title">n8n webhook</div>
-            </div>
-          </div>
-          <div class="card-premium">
-            <div class="setting-row">
-              <label class="setting-label" for="n8nUrl">Webhook Base URL</label>
-              <input class="form-input" type="url" id="n8nUrl" placeholder="https://your-ngrok-url.ngrok-free.app">
-              <p class="setting-hint">Your n8n instance URL (ngrok or custom domain). Don't include /webhook/ at the
-                end.</p>
-            </div>
-            <div class="btn-row">
-              <button class="btn btn-primary btn-sm" onclick="saveSettings()">Save &amp; Test Connection</button>
-            </div>
-            <div id="connectionStatus"></div>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <div class="settings-head">
-            <div class="settings-num">02</div>
-            <div>
-              <div class="card-kicker">Security</div>
-              <div class="card-title">Webhook shared key</div>
-            </div>
-          </div>
-          <div class="card-premium">
-            <div class="setting-row">
-              <label class="setting-label" for="sharedKey">Shared key (optional)</label>
-              <input class="form-input" type="text" id="sharedKey" placeholder="e.g. lu-2026-secret-string">
-              <p class="setting-hint">If your n8n workflows check the <code>x-ziyma-key</code> header, paste the same
-                value here. Leave empty if you haven't added auth yet.</p>
-            </div>
-            <div class="btn-row">
-              <button class="btn btn-ghost btn-sm" onclick="saveSharedKey()">Save Key</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <div class="settings-head">
-            <div class="settings-num">03</div>
             <div>
               <div class="card-kicker">Channel</div>
               <div class="card-title">Channel info</div>
@@ -743,14 +700,9 @@
               <input class="form-input" type="text" id="channelName" value="Little Ummah">
             </div>
             <div class="setting-row">
-              <label class="setting-label" for="fbPageId">Facebook Page ID</label>
-              <input class="form-input" type="text" id="fbPageId" placeholder="e.g. 123456789012345">
-              <p class="setting-hint">Find this in your Facebook Page settings → About → Page ID.</p>
-            </div>
-            <div class="setting-row">
               <label class="setting-label" for="igAccountId">Instagram Business Account ID</label>
               <input class="form-input" type="text" id="igAccountId" placeholder="e.g. 17841400123456789">
-              <p class="setting-hint">Get this from the Facebook Graph API Explorer.</p>
+              <p class="setting-hint">Your Instagram Business account ID (managed in the backend connection).</p>
             </div>
             <div class="btn-row">
               <button class="btn btn-ghost btn-sm" onclick="saveChannelSettings()">Save Channel Info</button>
