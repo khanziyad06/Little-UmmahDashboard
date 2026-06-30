@@ -3,6 +3,9 @@
    Dashboard Logic (extended)
    ============================================ */
 
+// --- Backend base URL (deployed FastAPI backend on Render) ---
+const BACKEND_BASE_URL = 'https://little-ummahdashboard.onrender.com';
+
 // --- Storage Keys ---
 const STORAGE_KEYS = {
   history: 'lu_content_history',
@@ -82,7 +85,7 @@ async function doLogin() {
   const errEl = document.getElementById('loginError');
   errEl.textContent = '';
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(`${BACKEND_BASE_URL}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
@@ -130,8 +133,8 @@ function loadSettings() {
 // API HELPER (calls our backend directly)
 // ==============================
 function getBaseUrl() {
-  // Backend lives at /api on the same origin — always available.
-  return '/api';
+  // Backend lives on Render — always available.
+  return `${BACKEND_BASE_URL}/api`;
 }
 
 function authHeaders(extra = {}) {
@@ -149,7 +152,7 @@ async function apiFetch(path, opts = {}) {
     ...(opts.headers || {}),
   };
 
-  const res = await fetch(`/api/${cleanPath}`, { ...opts, headers });
+  const res = await fetch(`${BACKEND_BASE_URL}/api/${cleanPath}`, { ...opts, headers });
   if (res.status === 401) { logout(); throw new Error('Session expired — please log in again'); }
   if (!res.ok) throw new Error(`Server responded with ${res.status}`);
 
@@ -320,7 +323,7 @@ async function submitDecision(decision) {
   }
 
   const approveBtn = document.getElementById('approveBtn');
-  const rejectBtn  = document.getElementById('rejectBtn');
+  const rejectBtn = document.getElementById('rejectBtn');
   approveBtn.disabled = true;
   rejectBtn.disabled = true;
 
@@ -432,13 +435,13 @@ function renderHistory() {
       <div>Topic</div><div>Platforms</div><div>Status</div><div>Date</div>
     </div>
     ${filtered.map((item, idx) => {
-      const date = new Date(item.decided_at || item.generated_at);
-      const dateStr = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-      const badgeClass = item.decision === 'approved' ? 'badge-approved' : 'badge-rejected';
-      const badgeText  = item.scheduled ? '🗓️ Scheduled' :
-                         item.decision === 'approved' ? (item.published ? '✅ Published' : '✓ Approved') :
-                         '❌ Rejected';
-      return `
+    const date = new Date(item.decided_at || item.generated_at);
+    const dateStr = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const badgeClass = item.decision === 'approved' ? 'badge-approved' : 'badge-rejected';
+    const badgeText = item.scheduled ? '🗓️ Scheduled' :
+      item.decision === 'approved' ? (item.published ? '✅ Published' : '✓ Approved') :
+        '❌ Rejected';
+    return `
         <div class="history-item" onclick='viewHistoryItem(${idx})'>
           <div>
             <div class="history-topic">${escapeHtml(item.topic || 'Untitled')}</div>
@@ -452,7 +455,7 @@ function renderHistory() {
           <span class="badge ${badgeClass}">${badgeText}</span>
           <div class="history-date">${dateStr}</div>
         </div>`;
-    }).join('')}
+  }).join('')}
   `;
 }
 
@@ -477,8 +480,8 @@ function viewHistoryItem(index) {
 
   const badgeClass = item.decision === 'approved' ? 'badge-approved' : 'badge-rejected';
   const badgeText = item.scheduled ? '🗓️ Scheduled' :
-                    item.decision === 'approved' ? (item.published ? '✅ Published' : '✓ Approved') :
-                    '❌ Rejected';
+    item.decision === 'approved' ? (item.published ? '✅ Published' : '✓ Approved') :
+      '❌ Rejected';
 
   document.getElementById('modalBody').innerHTML = `
     <span class="badge ${badgeClass}" style="margin-bottom:20px; display:inline-flex;">${badgeText}</span>
@@ -529,8 +532,8 @@ document.addEventListener('click', e => { if (e.target.id === 'detailModal') clo
 // ==============================
 function renderDashboard() {
   const history = getHistory();
-  const approved  = history.filter(h => h.decision === 'approved');
-  const rejected  = history.filter(h => h.decision === 'rejected');
+  const approved = history.filter(h => h.decision === 'approved');
+  const rejected = history.filter(h => h.decision === 'rejected');
   const published = history.filter(h => h.published);
 
   document.getElementById('statTotal').textContent = history.length;
@@ -892,7 +895,7 @@ function truncate(str, maxLen) {
 function formatNum(n) {
   n = Number(n) || 0;
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (n >= 1_000)     return (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+  if (n >= 1_000) return (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
   return String(n);
 }
 
@@ -918,7 +921,7 @@ function timeAgo(date) {
 // INBOX — comment auto-reply
 // ==============================
 const DEFAULT_TOGGLES = { yt: 'review', ig: 'review' };
-const DEFAULT_POLICY  = { max_age_hours: 48, daily_cap: 80, throttle_sec: 45 };
+const DEFAULT_POLICY = { max_age_hours: 48, daily_cap: 80, throttle_sec: 45 };
 
 function getInboxToggles() {
   try {
@@ -969,8 +972,8 @@ function setToggle(platform, mode, el) {
 function savePolicy() {
   const policy = {
     max_age_hours: Math.max(1, Math.min(168, +document.getElementById('policyMaxAge').value || 48)),
-    daily_cap:     Math.max(10, Math.min(500, +document.getElementById('policyDailyCap').value || 80)),
-    throttle_sec:  Math.max(10, Math.min(300, +document.getElementById('policyThrottle').value || 45)),
+    daily_cap: Math.max(10, Math.min(500, +document.getElementById('policyDailyCap').value || 80)),
+    throttle_sec: Math.max(10, Math.min(300, +document.getElementById('policyThrottle').value || 45)),
   };
   setInboxPolicy(policy);
   showToast('Auto-reply policy saved 🌙', 'success');
@@ -1067,8 +1070,8 @@ function renderInboxPanel(kind, items) {
 
   if (!items || items.length === 0) {
     const msg = kind === 'pending' ? 'Inbox zero — all caught up 🌙' :
-                kind === 'replied' ? 'No auto-replies yet today.' :
-                                     'Nothing blocked. Alhamdulillah.';
+      kind === 'replied' ? 'No auto-replies yet today.' :
+        'Nothing blocked. Alhamdulillah.';
     el.innerHTML = `<div class="empty-state"><div class="empty-icon">${kind === 'blocked' ? '🚫' : kind === 'replied' ? '✅' : '🌙'}</div><div class="empty-text">${msg}</div></div>`;
     return;
   }
@@ -1177,10 +1180,10 @@ async function inboxAction(action, id, platform) {
     setInboxCache(cache);
     renderInbox();
 
-    const msg = action === 'send'    ? 'Reply sent 🤍' :
-                action === 'discard' ? 'Comment discarded' :
-                action === 'block'   ? 'User blocked' :
-                                       'User unblocked';
+    const msg = action === 'send' ? 'Reply sent 🤍' :
+      action === 'discard' ? 'Comment discarded' :
+        action === 'block' ? 'User blocked' :
+          'User unblocked';
     showToast(result.message || msg, action === 'block' ? 'info' : 'success');
   } catch (err) {
     console.error('Inbox action error:', err);
